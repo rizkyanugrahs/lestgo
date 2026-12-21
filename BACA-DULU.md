@@ -1,9 +1,9 @@
-# LestGo
+# LestGo v1.3.0 (paket lengkap untuk GitHub)
 
-Cara update (tanpa menghapus folder apa pun):
-1. Ekstrak ZIP ini.
-2. Di GitHub: Add file > Upload files, seret SEMUA isi folder hasil ekstrak, lalu Commit changes.
-   File yang sama otomatis tertimpa. Tidak perlu menghapus folder.
-3. Tunggu Vercel selesai, lalu refresh keras.
+Paket ini LENGKAP: semua fitur sampai versi 1.3.0 sudah ada di dalamnya.
 
-Database: jalankan `supabase-v3.sql` di Supabase SQL Editor hanya jika belum pernah (aman diulang).
+Cara pasang (tanpa menghapus folder apa pun):
+1. Jalankan supabase-complete.sql di Supabase (file terpisah, bukan bagian dari paket ini).
+2. Ekstrak ZIP ini.
+3. Di GitHub: Add file > Upload files, seret SEMUA isi folder hasil ekstrak, lalu Commit changes.
+4. Tunggu Vercel sampai status Ready, lalu cek di Profile paling bawah: tertulis "Version 1.3.0".
