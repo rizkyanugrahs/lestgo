@@ -1,7 +1,7 @@
 "use client";
 import { memo, useCallback, useMemo, useState } from "react";
 import { AnimatePresence } from "framer-motion";
-import { CalendarDays, Camera, Heart, Images, Star, X } from "lucide-react";
+import { CalendarDays, Camera, Heart, Images, Search, Sparkles, Star, X } from "lucide-react";
 import { fmtRange, fmtShort, inRange, type DateRange } from "@/lib/dates";
 import { placeVisitDates } from "@/lib/places";
 import { styleFor } from "@/lib/categories";
@@ -12,6 +12,15 @@ import PlaceDetail from "../places/PlaceDetail";
 import VisitBadge from "../VisitBadge";
 import FlashbackSlideshow from "./FlashbackSlideshow";
 import DateRangePicker from "./DateRangePicker";
+import MonthlyDumpSheet from "./MonthlyDumpSheet";
+
+/** Search matches the place name, the description / notes, the menu or activities list, and minus notes. */
+function matchesSearch(p: Place, q: string) {
+  return p.title.toLowerCase().includes(q)
+    || (p.description ?? "").toLowerCase().includes(q)
+    || (p.minus_notes ?? "").toLowerCase().includes(q)
+    || p.checklist.some((c) => c.text.toLowerCase().includes(q));
+}
 
 const MemoryCard = memo(function MemoryCard({ p, onOpen }: { p: Place; onOpen: (id: string) => void }) {
   const { Icon } = styleFor(p.category);
@@ -42,6 +51,9 @@ export default function MemoriesScreen() {
   const { places, loading, refetch, roomInfo, categories } = useData();
   const [range, setRange] = useState<DateRange>({ from: null, to: null });
   const [picking, setPicking] = useState(false);
+  const [dump, setDump] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
   const [openId, setOpenId] = useState<string | null>(null);
   const open = useCallback((id: string) => setOpenId(id), []);
@@ -54,12 +66,14 @@ export default function MemoriesScreen() {
 
   const top5 = useMemo(() => visited.filter((p) => p.rating === 5).slice(0, 5), [visited]);
 
-  const filtering = !!range.from || category !== "All";
+  const q = search.trim().toLowerCase();
+  const filtering = !!range.from || category !== "All" || !!q;
   const filtered = useMemo(() => visited.filter((p) => {
     if (category !== "All" && p.category !== category) return false;
     if (range.from && !placeVisitDates(p).some((d) => inRange(d, range))) return false;
+    if (q && !matchesSearch(p, q)) return false;
     return true;
-  }), [visited, range, category]);
+  }), [visited, range, category, q]);
 
   const now = new Date();
   const md = `${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
@@ -73,11 +87,34 @@ export default function MemoriesScreen() {
       <header className="px-5 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)]">
         <div className="flex items-center justify-between">
           <h1 className="text-2xl font-bold tracking-tight">Memories</h1>
-          <button onClick={() => setPicking(true)} aria-label="Filter by date"
-            className={`relative flex h-10 w-10 items-center justify-center rounded-full transition active:scale-95 ${range.from ? "bg-brand text-white shadow-md shadow-wine-700/30" : "glass text-wine-700"}`}>
-            <CalendarDays className="h-5 w-5" />
-          </button>
+          <div className="flex items-center gap-2">
+            <button onClick={() => setDump(true)} aria-label="Monthly Dump"
+              className="glass flex h-10 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-wine-700 transition active:scale-95 min-[390px]:px-3.5">
+              <Sparkles className="h-4 w-4" /> <span className="hidden min-[390px]:inline">Monthly Dump</span>
+            </button>
+            <button onClick={() => { if (searchOpen) { setSearchOpen(false); setSearch(""); } else setSearchOpen(true); }}
+              aria-label={searchOpen ? "Close search" : "Search memories"}
+              className={`flex h-10 w-10 items-center justify-center rounded-full transition active:scale-95 ${searchOpen ? "bg-brand text-white shadow-md shadow-wine-700/30" : "glass text-wine-700"}`}>
+              <Search className="h-5 w-5" />
+            </button>
+            <button onClick={() => setPicking(true)} aria-label="Filter by date"
+              className={`relative flex h-10 w-10 items-center justify-center rounded-full transition active:scale-95 ${range.from ? "bg-brand text-white shadow-md shadow-wine-700/30" : "glass text-wine-700"}`}>
+              <CalendarDays className="h-5 w-5" />
+            </button>
+          </div>
         </div>
+        {searchOpen && (
+          <div className="glass mt-3 flex items-center rounded-2xl px-3 focus-within:border-wine-600/40">
+            <Search className="h-4 w-4 shrink-0 text-zinc-400" />
+            <input autoFocus value={search} onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search place, notes or menu"
+              className="w-full bg-transparent px-2 py-3 text-sm outline-none" />
+            <button onClick={() => (search ? setSearch("") : setSearchOpen(false))}
+              aria-label={search ? "Clear search" : "Close search"} className="shrink-0 rounded-full p-1.5 text-zinc-400">
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        )}
         {range.from && (
           <button onClick={() => setRange({ from: null, to: null })}
             className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-wine-700/10 px-3 py-1.5 text-xs font-semibold text-wine-700">
@@ -105,8 +142,12 @@ export default function MemoriesScreen() {
           <div className="grid grid-cols-2 gap-3">{[0, 1, 2, 3].map((i) => <div key={i} className="aspect-[4/5] animate-pulse rounded-2xl bg-zinc-200/70" />)}</div>
         ) : filtered.length === 0 ? (
           <div className="glass rounded-3xl p-8 text-center text-sm text-zinc-500">
-            <Camera className="mx-auto mb-2 h-6 w-6 text-wine-700/40" />
-            {visited.length === 0 ? "Memories appear automatically from the places you visit. Tap + to log one." : "No memories match your filters."}
+            {q ? <Search className="mx-auto mb-2 h-6 w-6 text-wine-700/40" /> : <Camera className="mx-auto mb-2 h-6 w-6 text-wine-700/40" />}
+            {q
+              ? `No memories match \u201c${search.trim()}\u201d.`
+              : visited.length === 0
+                ? "Memories appear automatically from the places you visit. Tap + to log one."
+                : "No memories match your filters."}
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-3">
@@ -116,6 +157,7 @@ export default function MemoriesScreen() {
       </div>
 
       <AnimatePresence>
+        {dump && <MonthlyDumpSheet onClose={() => setDump(false)} />}
         {picking && <DateRangePicker value={range} onApply={(r) => { setRange(r); setPicking(false); }} onClose={() => setPicking(false)} />}
         {opened && <PlaceDetail place={opened} onClose={() => setOpenId(null)} onChanged={refetch} />}
       </AnimatePresence>

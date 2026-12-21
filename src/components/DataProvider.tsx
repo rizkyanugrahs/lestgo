@@ -2,19 +2,20 @@
 import { createContext, useCallback, useContext, useMemo, type ReactNode } from "react";
 import { supabase } from "@/lib/supabase";
 import { useRealtimeQuery } from "@/hooks/useRealtimeQuery";
-import { DEFAULT_CATEGORIES } from "@/lib/categories";
+import { DEFAULT_CATEGORIES, DEFAULT_NEARBY_CATEGORIES, NEARBY } from "@/lib/categories";
 import { normName } from "@/lib/places";
-import type { Folder, Place, RoomSettings } from "@/lib/types";
+import type { Place, RoomSettings } from "@/lib/types";
 
 type RoomInfo = { anniversary_date: string | null; couple_photo_url: string | null };
 type Ctx = {
   places: Place[];
-  folders: Folder[];
   loading: boolean;
   error: string | null;
   refetch: () => void;
   roomInfo: RoomInfo;
-  categories: string[];
+  categories: string[]; // all categories, Nearby last
+  mainCategories: string[]; // your own categories, without Nearby
+  nearbyCategories: string[]; // sub-categories inside Nearby
   saveSettings: (patch: Partial<Omit<RoomSettings, "room_id">>) => Promise<string | null>;
 };
 const DataContext = createContext<Ctx | null>(null);
@@ -22,9 +23,6 @@ const DataContext = createContext<Ctx | null>(null);
 export function DataProvider({ roomId, children }: { roomId: string; children: ReactNode }) {
   const pq = useRealtimeQuery<Place>("places", roomId, () =>
     supabase.from("places").select("*").eq("room_id", roomId).order("created_at", { ascending: false })
-  );
-  const fq = useRealtimeQuery<Folder>("list_folders", roomId, () =>
-    supabase.from("list_folders").select("*").eq("room_id", roomId).order("created_at", { ascending: false })
   );
   const sq = useRealtimeQuery<RoomSettings>("room_settings", roomId, () =>
     supabase.from("room_settings").select("*").eq("room_id", roomId)
@@ -34,6 +32,8 @@ export function DataProvider({ roomId, children }: { roomId: string; children: R
     const normalized = pq.data.map((p) => ({
       ...p,
       folder_id: p.folder_id ?? null,
+      subcategory: p.subcategory ?? null,
+      is_priority: p.is_priority ?? false,
       photos: p.photos ?? [],
       checklist: p.checklist ?? [],
       minus_notes: p.minus_notes ?? null,
@@ -53,9 +53,15 @@ export function DataProvider({ roomId, children }: { roomId: string; children: R
 
   const settings = sq.data[0] ?? null;
   const settingsCategories = settings?.categories ?? null;
-  const categories = useMemo(
-    () => (settingsCategories && settingsCategories.length ? settingsCategories : DEFAULT_CATEGORIES),
-    [settingsCategories]
+  const mainCategories = useMemo(() => {
+    const own = (settingsCategories ?? []).filter((c) => c !== NEARBY);
+    return own.length ? own : DEFAULT_CATEGORIES;
+  }, [settingsCategories]);
+  const categories = useMemo(() => [...mainCategories, NEARBY], [mainCategories]);
+  const storedNearby = settings?.nearby_categories;
+  const nearbyCategories = useMemo(
+    () => (Array.isArray(storedNearby) ? storedNearby : DEFAULT_NEARBY_CATEGORIES),
+    [storedNearby]
   );
   const anniversary = settings?.anniversary_date ?? null;
   const couplePhoto = settings?.couple_photo_url ?? null;
@@ -64,8 +70,8 @@ export function DataProvider({ roomId, children }: { roomId: string; children: R
     [anniversary, couplePhoto]
   );
 
-  const refetchPlaces = pq.refetch, refetchFolders = fq.refetch, refetchSettings = sq.refetch;
-  const refetch = useCallback(() => { refetchPlaces(); refetchFolders(); }, [refetchPlaces, refetchFolders]);
+  const refetch = pq.refetch;
+  const refetchSettings = sq.refetch;
 
   const saveSettings = useCallback<Ctx["saveSettings"]>(async (patch) => {
     const { error } = await supabase.from("room_settings").upsert({ room_id: roomId, ...patch });
@@ -74,14 +80,13 @@ export function DataProvider({ roomId, children }: { roomId: string; children: R
     return null;
   }, [roomId, refetchSettings]);
 
-  const loading = pq.loading || fq.loading;
-  const error = pq.error ?? fq.error ?? sq.error;
-  const folders = fq.data;
+  const loading = pq.loading;
+  const error = pq.error ?? sq.error;
 
   // One memoized value: consumers only re-render when something they can see actually changed
   const value = useMemo<Ctx>(
-    () => ({ places, folders, loading, error, refetch, roomInfo, categories, saveSettings }),
-    [places, folders, loading, error, refetch, roomInfo, categories, saveSettings]
+    () => ({ places, loading, error, refetch, roomInfo, categories, mainCategories, nearbyCategories, saveSettings }),
+    [places, loading, error, refetch, roomInfo, categories, mainCategories, nearbyCategories, saveSettings]
   );
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
