@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
-import { Heart, Loader2 } from "lucide-react";
+import { Flag, Heart, Loader2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { NEARBY, styleFor } from "@/lib/categories";
 import { todayStr } from "@/lib/dates";
@@ -41,6 +41,7 @@ export default function PlaceFormModal({ mode, place, prefill, nearbyFrom, defau
   const [description, setDescription] = useState(seed?.description ?? "");
   const [category, setCategory] = useState<string>(seed?.category ?? (defaultCategory && defaultCategory !== "All" ? defaultCategory : categories[0]));
   const [subcategory, setSubcategory] = useState<string>(seed?.subcategory ?? defaultSubcategory ?? "");
+  const [priority, setPriority] = useState(place?.is_priority ?? false);
   const [checklist, setChecklist] = useState<ChecklistItem[]>(place?.checklist ?? []);
   const [loc, setLoc] = useState<Loc>({ name: seed?.location_name ?? "", lat: seed?.latitude ?? null, lng: seed?.longitude ?? null, gmaps_url: seed?.gmaps_url ?? "" });
   const [social, setSocial] = useState(seed?.social_link ?? "");
@@ -125,6 +126,8 @@ export default function PlaceFormModal({ mode, place, prefill, nearbyFrom, defau
         };
       } else {
         extra = { status: "wishlist", planned_date: planned || null };
+        // only sent when needed, so everything else keeps saving without the database change
+        if (priority || place?.is_priority) extra.is_priority = category !== NEARBY && priority;
       }
       const res = editing
         ? await supabase.from("places").update({ ...base, ...extra }).eq("id", place!.id)
@@ -229,6 +232,19 @@ export default function PlaceFormModal({ mode, place, prefill, nearbyFrom, defau
               className="rounded-2xl border border-zinc-200 bg-white/70 px-3 py-2.5 text-sm outline-none focus:border-wine-600" />
             <p className="mt-1.5 text-xs text-zinc-400">If set, this place shows up on Home as the date gets close.</p>
           </div>
+        )}
+
+        {!visited && category !== NEARBY && (
+          <button type="button" onClick={() => setPriority(!priority)}
+            className={`flex w-full items-center gap-3 rounded-2xl p-4 text-left transition ${priority ? "bg-wine-700/10 ring-2 ring-wine-600/50" : "bg-white/60 ring-1 ring-white/60"}`}>
+            <Flag className={`h-6 w-6 ${priority ? "fill-wine-600 text-wine-600" : "text-zinc-400"}`} />
+            <div>
+              <p className="font-semibold">Priority</p>
+              <p className="text-xs text-zinc-500">
+                {priority ? "Shown on Home right after your dated plans" : "Mark places you want to do soon"}
+              </p>
+            </div>
+          </button>
         )}
 
         {nearbyFrom && visited && rating === 1 && (

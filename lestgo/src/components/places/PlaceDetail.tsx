@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { AnimatePresence } from "framer-motion";
-import { Check, Download, ExternalLink, Heart, Loader2, MapPin, Pencil, Repeat, RotateCcw, Trash2 } from "lucide-react";
+import { Check, Download, ExternalLink, Flag, Heart, Loader2, MapPin, Pencil, Repeat, RotateCcw, Trash2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { linkLabel } from "@/lib/geo";
 import { fmtLong, fmtShort } from "@/lib/dates";
@@ -102,6 +102,7 @@ export default function PlaceDetail({ place: p, onClose, onChanged }: { place: P
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <span className={`rounded-full px-3 py-1 text-xs font-semibold ${bg} ${text}`}>{p.category}</span>
+            {p.is_priority && !isVisited && <span className="inline-flex items-center gap-1 rounded-full bg-brand px-3 py-1 text-xs font-semibold text-white"><Flag className="h-3 w-3" /> Priority</span>}
             {p.subcategory && <span className="rounded-full bg-white/70 px-3 py-1 text-xs font-medium text-zinc-600 ring-1 ring-white/60">{p.subcategory}</span>}
             {isNearby && nearbyVisits > 0 && <span className="inline-flex items-center gap-1 rounded-full bg-brand px-3 py-1 text-xs font-semibold text-white"><Repeat className="h-3 w-3" /> Visited {nearbyVisits}x</span>}
             {isVisited && <span className="inline-flex items-center gap-1 rounded-full bg-brand px-3 py-1 text-xs font-semibold text-white"><Repeat className="h-3 w-3" /> Visited {p.visit_count} {p.visit_count === 1 ? "time" : "times"}</span>}

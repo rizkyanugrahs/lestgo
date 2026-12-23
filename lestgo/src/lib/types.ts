@@ -22,6 +22,7 @@ export type Place = {
   description: string | null;
   category: string;
   subcategory?: string | null;
+  is_priority?: boolean;
   status: "wishlist" | "visited";
   planned_date: string | null;
   visited_date: string | null;

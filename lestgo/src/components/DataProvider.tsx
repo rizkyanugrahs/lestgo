@@ -33,6 +33,7 @@ export function DataProvider({ roomId, children }: { roomId: string; children: R
       ...p,
       folder_id: p.folder_id ?? null,
       subcategory: p.subcategory ?? null,
+      is_priority: p.is_priority ?? false,
       photos: p.photos ?? [],
       checklist: p.checklist ?? [],
       minus_notes: p.minus_notes ?? null,

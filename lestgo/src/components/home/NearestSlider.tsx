@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { CalendarClock, Check, MapPin, Navigation } from "lucide-react";
+import { CalendarClock, Check, Flag, MapPin, Navigation } from "lucide-react";
 import { countdownLabel, daysUntil, todayStr } from "@/lib/dates";
 import { placeMapsHref } from "@/lib/places";
 import { NEARBY } from "@/lib/categories";
@@ -35,9 +35,10 @@ export default function NearestSlider() {
   const [seed] = useState(() => Math.floor(Math.random() * 2 ** 31));
   const today = todayStr();
 
-  // 1) scheduled wishlist, nearest date first
-  // 2) not enough? fill the rest with random wishlist places that have no upcoming date
-  // 3) nothing scheduled at all? 3 random wishlist places
+  // Up to 3 cards, filled in this order:
+  // 1) wishlist with an upcoming date, nearest first
+  // 2) wishlist marked Priority (no upcoming date)
+  // 3) random picks from the rest of the wishlist
   // Nearby spots are not part of this widget (they live in their own section in Lists).
   const picks = useMemo(() => {
     const wish = places.filter((p) => p.status === "wishlist" && p.category !== NEARBY);
@@ -46,9 +47,18 @@ export default function NearestSlider() {
       .sort((a, b) => a.planned_date!.localeCompare(b.planned_date!))
       .slice(0, MAX_CARDS);
     if (scheduled.length >= MAX_CARDS) return scheduled;
+
     const used = new Set(scheduled.map((p) => p.id));
+    const priority = wish
+      .filter((p) => !used.has(p.id) && p.is_priority)
+      .sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at))
+      .slice(0, MAX_CARDS - scheduled.length);
+    const chosen = [...scheduled, ...priority];
+    if (chosen.length >= MAX_CARDS) return chosen;
+
+    chosen.forEach((p) => used.add(p.id));
     const rest = wish.filter((p) => !used.has(p.id)).sort((a, b) => a.id.localeCompare(b.id));
-    return [...scheduled, ...seededShuffle(rest, seed).slice(0, MAX_CARDS - scheduled.length)];
+    return [...chosen, ...seededShuffle(rest, seed).slice(0, MAX_CARDS - chosen.length)];
   }, [places, seed, today]);
 
   return (
@@ -74,6 +84,11 @@ export default function NearestSlider() {
                 {n !== null && (
                   <span className={`mb-2 inline-flex w-fit items-center gap-1 rounded-full border border-white/40 px-2.5 py-0.5 text-[11px] font-bold ${n === 0 ? "bg-white text-wine-700" : "bg-white/20 text-white"}`}>
                     <CalendarClock className="h-3 w-3" /> {countdownLabel(n)}
+                  </span>
+                )}
+                {n === null && p.is_priority && (
+                  <span className="mb-2 inline-flex w-fit items-center gap-1 rounded-full border border-white/40 bg-white/20 px-2.5 py-0.5 text-[11px] font-bold text-white">
+                    <Flag className="h-3 w-3" /> Priority
                   </span>
                 )}
                 <h3 className="line-clamp-1 text-base font-bold leading-snug">{p.title}</h3>

@@ -1,6 +1,6 @@
 "use client";
 import { memo } from "react";
-import { CalendarClock, ExternalLink, ListChecks, MapPin, Repeat } from "lucide-react";
+import { CalendarClock, ExternalLink, Flag, ListChecks, MapPin, Repeat } from "lucide-react";
 import { linkLabel } from "@/lib/geo";
 import { countdownLabel, daysUntil } from "@/lib/dates";
 import { NEARBY, styleFor } from "@/lib/categories";
@@ -25,6 +25,9 @@ function ListItem({ place: p, onOpen, visits = 0 }: { place: Place; onOpen: (p: 
           {p.description && <p className="mt-0.5 line-clamp-1 text-xs text-zinc-400">{p.description}</p>}
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] font-medium">
             <span className={`rounded-full px-2 py-0.5 ${bg} ${text}`}>{nearby ? p.subcategory ?? NEARBY : p.category}</span>
+            {!nearby && p.is_priority && (
+              <span className="flex items-center gap-1 rounded-full bg-brand px-2 py-0.5 text-white"><Flag className="h-3 w-3" /> Priority</span>
+            )}
             {nearby && visits > 0 && (
               <span className="flex items-center gap-1 rounded-full bg-brand px-2 py-0.5 text-white"><Repeat className="h-3 w-3" /> Visited {visits}x</span>
             )}
